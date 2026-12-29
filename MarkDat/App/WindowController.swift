@@ -11,7 +11,6 @@ final class WindowController: NSWindowController, NSWindowDelegate {
     private var recent: [Tab] = []
     private var closed: [URL] = []
     private var focus: NSKeyValueObservation?
-    private var untitledCount = 0
 
     private var tab: Tab? { tabs.indices.contains(active) ? tabs[active] : nil }
 
@@ -46,8 +45,9 @@ final class WindowController: NSWindowController, NSWindowDelegate {
     // MARK: Tabs
 
     func newTab(text: String = "") {
-        untitledCount += 1
-        add(Tab(untitled: untitledCount == 1 ? "untitled" : "untitled \(untitledCount)", text: text))
+        let used = Set(tabs.map(\.untitledName))
+        let name = (1...).lazy.map { $0 == 1 ? "untitled" : "untitled \($0)" }.first { !used.contains($0) }!
+        add(Tab(untitled: name, text: text))
     }
 
     private func add(_ t: Tab) {
@@ -105,8 +105,6 @@ final class WindowController: NSWindowController, NSWindowDelegate {
     private func close(_ i: Int, then: (() -> Void)? = nil) {
         guard tabs.indices.contains(i), let window else { return }
         let t = tabs[i]
-        // With nothing left to close but an empty tab, the window goes and the app stays, as in Sublime.
-        if tabs.count == 1, t.url == nil, t.document.text.length == 0 { window.close(); return }
         guard t.isDirty else { remove(t); then?(); return }
         if i != active { activate(i) }
         let a = NSAlert()
@@ -126,7 +124,13 @@ final class WindowController: NSWindowController, NSWindowDelegate {
         if let u = t.url { closed.append(u) }
         tabs.remove(at: i)
         recent.removeAll { $0 === t }
-        if tabs.isEmpty { return newTab() }
+        if tabs.isEmpty {
+            // The window goes with its last tab and the app stays. A new tab waits for the window to come back.
+            newTab()
+            window?.attachedSheet?.orderOut(nil)
+            window?.close()
+            return
+        }
         if i == active || active >= tabs.count { activate(min(i, tabs.count - 1)) }
         else { if i < active { active -= 1 }; updateChrome(); scheduleSession() }
     }
@@ -243,7 +247,7 @@ final class WindowController: NSWindowController, NSWindowDelegate {
                 switch (item.path.map { URL(fileURLWithPath: $0) }, item.unsaved) {
                 case (let url?, let text?): t = Tab(url: url, unsaved: text)
                 case (let url?, nil): guard let opened = try? Tab(url: url) else { continue }; t = opened
-                case (nil, let text): untitledCount += 1; t = Tab(untitled: item.name.isEmpty ? "untitled" : item.name, text: text ?? "")
+                case (nil, let text): t = Tab(untitled: item.name.isEmpty ? "untitled" : item.name, text: text ?? "")
                 }
                 t.selection = NSRange(location: min(item.caret, t.document.text.length), length: 0)
                 t.scroll = item.scroll
@@ -292,7 +296,7 @@ final class WindowController: NSWindowController, NSWindowDelegate {
     // MARK: Menu actions
 
     @objc func newDocument(_ s: Any?) {
-        // A closed window still has its empty tab.
+        // A closed window already has a new tab waiting.
         if isClosed { showWindow(nil) } else { newTab() }
     }
     @objc func openDocument(_ s: Any?) {

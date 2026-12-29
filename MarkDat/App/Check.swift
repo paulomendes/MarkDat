@@ -272,41 +272,62 @@ enum Check {
         expect("tabs: count is unchanged", String(bar.items.count), String(base + 4))
     }
 
-    /// Closing the last empty tab closes the window, and everything that needs the window brings it back.
+    /// Presses a Command shortcut through the menu bar.
+    private static func command(_ c: String) async {
+        _ = NSApp.mainMenu!.performKeyEquivalent(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: window.window!.windowNumber, context: nil, characters: c, charactersIgnoringModifiers: c, isARepeat: false, keyCode: 0)!)
+        await pause(30)
+    }
+
+    /// Closing the last tab closes the window, and everything that needs the window brings it back.
     private static func closing() async {
         let w = window.window!, file = FileManager.default.temporaryDirectory.appendingPathComponent("MarkDatCheck-\(UUID().uuidString).md")
-        try! "# Last\n".write(to: file, atomically: true, encoding: .utf8)
-        func allows(_ a: Selector) -> Bool { window.validateMenuItem(NSMenuItem(title: "", action: a, keyEquivalent: "")) }
-        func expectClosed(_ name: String, _ closed: Bool) { expect("closing: " + name, "closed \(!w.isVisible), tabs \(bar.items.count)", "closed \(closed), tabs 1") }
-        window.closeTab(nil)
-        expectClosed("an empty tab closes the window", true)
-        expect("closing: menus without a window", "\(allows(#selector(WindowController.newDocument))) \(allows(#selector(WindowController.openDocument))) \(allows(#selector(WindowController.closeTab))) \(allows(#selector(WindowController.saveDocument)))", "true true false false")
-        window.newDocument(nil)
-        expectClosed("New Tab brings it back", false)
-        expect("closing: menus with a window", String(allows(#selector(WindowController.closeTab))), "true")
-        window.closeTab(nil)
+        func state(_ name: String, _ want: String) { expect("closing: " + name, (w.isVisible ? "open: " : "closed: ") + bar.items.map(\.title).joined(separator: ", "), want) }
+        /// Closes the last tab, which has unsaved text, and answers the question.
+        func answer(_ button: String) async {
+            await command("w")
+            await wait { w.attachedSheet != nil }
+            find(NSButton.self, in: w.attachedSheet?.contentView ?? NSView()).first { $0.title == button }?.performClick(nil)
+            await wait { w.attachedSheet == nil }
+            await pause(50)
+        }
+        await command("w")
+        state("an empty tab", "closed: untitled")
+        await command("w"); await command("s")
+        state("more presses do nothing", "closed: untitled")
+        await command("n")
+        state("New Tab brings the window back", "open: untitled")
+        await command("n"); await command("n")
+        state("New Tab adds tabs", "open: untitled, untitled 2, untitled 3")
+        await command("w"); await command("w"); await command("n")
+        state("numbers are used again", "open: untitled, untitled 2")
+        await command("w")
+        editor.source.insertText("hello", replacementRange: editor.source.selectedRange())
+        try! editor.tab!.write(to: file)
+        await command("w")
+        state("a saved file", "closed: untitled")
+        await command("n")
+        state("New Tab after a saved file", "open: untitled")
+        expect("closing: the new tab is empty", text + editor.formatted.string.trimmingCharacters(in: .newlines), "")
+        await command("w")
         window.open(file)
-        expectClosed("a file brings it back", false)
-        expect("closing: the file is shown", text, "# Last\n")
-        window.closeTab(nil)
-        expectClosed("the last file leaves an empty tab", false)
-        expect("closing: the empty tab", text, "")
-        window.closeTab(nil)
-        expectClosed("closing twice after a file", true)
+        state("a file brings the window back", "open: " + file.lastPathComponent)
+        await command("w")
         window.reopenTab(nil)
-        expectClosed("Reopen Closed Tab brings it back", false)
-        expect("closing: the reopened file", text, "# Last\n")
-        window.closeTab(nil)
-        window.closeTab(nil)
+        state("Reopen Closed Tab brings the window back", "open: " + file.lastPathComponent)
+        editor.source.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
+        await answer("Cancel")
+        state("Cancel keeps the tab", "open: " + file.lastPathComponent)
+        await answer("Save")
+        state("Save closes", "closed: untitled")
+        expect("closing: Save wrote the file", (try? String(contentsOf: file, encoding: .utf8)) ?? "none", "more hello")
         _ = NSApp.delegate?.applicationShouldHandleReopen?(NSApp, hasVisibleWindows: false)
-        expectClosed("the Dock brings it back", false)
-        window.newTab()
-        window.closeTab(nil)
-        expectClosed("one of two empty tabs only closes the tab", false)
-        window.newTab(text: "words")
-        expect("closing: unsaved text keeps the window", String(w.isVisible), "true")
+        state("the Dock brings the window back", "open: untitled")
+        editor.source.insertText("words", replacementRange: editor.source.selectedRange())
+        await answer("Don’t Save")
+        state("Don’t Save closes", "closed: untitled")
+        await command("n")
+        expect("closing: no question is left behind", "\(w.attachedSheet == nil) " + text, "true ")
         try? FileManager.default.removeItem(at: file)
-        await pause(20)
     }
 
     // MARK: Dropped files
