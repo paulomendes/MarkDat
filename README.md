@@ -45,9 +45,19 @@ The documents in these screenshots are in [`Samples`](Samples).
 | Last used tab | ⌃⇥ |
 | Open a link in the formatted pane | ⌘-click |
 
+## Install
+
+MarkDat runs on macOS 14 or later, on Apple silicon and Intel Macs.
+
+1. Download `MarkDat-0.1.zip` from the [latest release](https://github.com/paulomendes/MarkDat/releases/latest) and open it.
+2. Move MarkDat to your Applications folder and open it. macOS stops it the first time, because the app is not notarized by Apple.
+3. Open System Settings, go to Privacy & Security, scroll down to Security and click **Open Anyway**. The button is there for about an hour after you try to open the app.
+
+You only do this once. If you would rather not, you can build the app yourself.
+
 ## Build it
 
-MarkDat runs on macOS 14 or later. There is no ready-made download yet, so you need Xcode to build it.
+You need Xcode.
 
 1. Clone the repository and open `MarkDat.xcodeproj`.
 2. Choose the **MarkDat Release** scheme and press ⌘R.
