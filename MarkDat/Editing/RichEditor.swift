@@ -320,7 +320,12 @@ struct RichEditor {
         var caret = sel.a
         for (k, l) in sel.leaves.enumerated().reversed() {
             let a = k == 0 ? sel.a : l.s.lowerBound, b = k == sel.leaves.count - 1 ? sel.b : l.s.upperBound
-            if l.info.kind == .rule { edits.append((NSRange(l.block), "")); continue }
+            if l.info.kind == .rule {
+                let new = k == 0 ? string : ""
+                edits.append((NSRange(l.block), new))
+                if k == 0 { caret = l.block.lowerBound + new.utf16.count }
+                continue
+            }
             var part = Selection(leaves: [l], a: a, b: max(a, b))
             part.typing = nil
             if part.isEmpty, k > 0 || string.isEmpty { continue }
@@ -600,6 +605,14 @@ struct RichEditor {
     // MARK: Commands
 
     func perform(_ command: Command, at sel: Selection) -> Outcome? {
+        guard var o = outcome(of: command, at: sel) else { return nil }
+        // Spaces around the caret can go with the markup that is removed, so stay inside what is left.
+        let end = text.length + o.edits.reduce(0) { $0 + $1.text.utf16.count - $1.range.length }
+        o.selection = min(o.selection.lowerBound, end)..<min(o.selection.upperBound, end)
+        return o
+    }
+
+    private func outcome(of command: Command, at sel: Selection) -> Outcome? {
         switch command {
         case .bold: return toggle(.strong, sel)
         case .italic: return toggle(.emphasis, sel)
@@ -619,10 +632,10 @@ struct RichEditor {
         case .rule: return addBlock("---", after: sel.last, caret: nil)
         case .table: return addBlock("| Column 1 | Column 2 | Column 3 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |", after: sel.last, caret: 2..<10)
         case .link(let url, let title): return link(sel, url, title)
-        case .unlink: return restyle(sel) { run, _ in run.styles.removeAll { if case .link = $0.kind { true } else { false } } }
+        case .unlink: return unlink(sel)
         case .image(let url, let alt):
             let target = InlineRuns.style(.link(url)).close
-            return insert("!" + "[" + alt.replacingOccurrences(of: "]", with: "\\]") + target, at: Selection(leaves: [sel.last], a: sel.b, b: sel.b))
+            return insert("![" + Self.label(alt) + target, at: Selection(leaves: [sel.last], a: sel.b, b: sel.b))
         }
     }
 
@@ -643,6 +656,19 @@ struct RichEditor {
 
     func link(at sel: Selection) -> String? {
         for s in styles(at: sel.a, in: sel.first) { if case .link(let url) = s.kind { return url } }
+        return address(at: sel)?.url
+    }
+
+    /// The plain or bracketed web address the caret is inside, which is a link without any brackets of its own.
+    private func address(at sel: Selection) -> (range: Range<Int>, text: Range<Int>, url: String)? {
+        guard sel.isEmpty else { return nil }
+        for a in sel.first.info.atoms where a.range.lowerBound < sel.a && sel.a < a.range.upperBound {
+            if case .autolink(let url, let text) = a.kind {
+                // `text` is still relative to its block; with angle brackets it is one character in from each end.
+                let shift = a.range.count == text.count ? 0 : 1
+                return (a.range, a.range.lowerBound + shift..<a.range.upperBound - shift, url)
+            }
+        }
         return nil
     }
 
@@ -685,6 +711,24 @@ struct RichEditor {
         return out.edits.isEmpty ? nil : out
     }
 
+    /// Removes the links in the selection, or the one the caret is in, and keeps their text.
+    private func unlink(_ sel: Selection) -> Outcome? {
+        guard sel.isEmpty else { return restyle(sel) { run, _ in run.styles.removeAll { if case .link = $0.kind { true } else { false } } } }
+        if let old = styles(at: sel.a, in: sel.first).last(where: { if case .link = $0.kind { true } else { false } }) {
+            let m = sel.first.info.marks[old.id], at = sel.a - m.open.count
+            return Outcome(edits: [(NSRange(m.close), ""), (NSRange(m.open), "")], selection: at..<at)
+        }
+        guard let old = address(at: sel) else { return nil }
+        // An address links itself, unless a backslash breaks it up.
+        let text = raw(old.text) as NSString
+        let mark = ["://", "@", "."].lazy.map { text.range(of: $0) }.first { $0.location != NSNotFound }?.location ?? 0
+        let new = text.replacingCharacters(in: NSRange(location: mark, length: 0), with: "\\"), e = old.range.lowerBound + new.utf16.count
+        return Outcome(edits: [(NSRange(old.range), new)], selection: e..<e)
+    }
+
+    /// Text for between the brackets of a link or image. A bracket inside it would end it early.
+    static func label(_ s: String) -> String { s.replacingOccurrences(of: "[", with: "\\[").replacingOccurrences(of: "]", with: "\\]") }
+
     private func link(_ sel: Selection, _ url: String, _ title: String?) -> Outcome? {
         if sel.isEmpty {
             if let old = styles(at: sel.a, in: sel.first).last(where: { if case .link = $0.kind { true } else { false } }) {
@@ -693,9 +737,14 @@ struct RichEditor {
                 guard m.open.count == 1 else { return nil }
                 return Outcome(edits: [(NSRange(m.close), InlineRuns.style(.link(url)).close)], selection: sel.a..<sel.a)
             }
+            if let old = address(at: sel) {
+                let new = url.hasPrefix("http") ? "<\(url)>" : "[" + Self.label(url) + InlineRuns.style(.link(url)).close
+                let e = old.range.lowerBound + new.utf16.count
+                return Outcome(edits: [(NSRange(old.range), new)], selection: e..<e)
+            }
             let shown = (title?.isEmpty == false ? title! : url)
             guard shown != url || !url.hasPrefix("http") else { return insert("<\(url)>", at: sel) }
-            return insert("[" + shown + InlineRuns.style(.link(url)).close, at: sel)
+            return insert("[" + Self.label(shown) + InlineRuns.style(.link(url)).close, at: sel)
         }
         return restyle(sel) { run, l in
             run.styles.removeAll { if case .link = $0.kind { true } else { false } }
@@ -732,7 +781,11 @@ struct RichEditor {
         if items.count == leaves.count {
             if items.allSatisfy(same) {
                 // Already this kind of list: back to paragraphs, one item at a time.
-                if leaves.count == 1 { var o = unwrap(f); if let c = o?.selection { let at = min(c.lowerBound + sel.a - f.s.lowerBound, text.length); o!.selection = at..<at }; return o }
+                if leaves.count == 1 {
+                    var o = unwrap(f)
+                    if let c = o?.selection { let at = c.lowerBound + sel.a - f.s.lowerBound; o!.selection = at..<at }
+                    return o
+                }
                 var o = Outcome(edits: [], selection: 0..<0)
                 for (k, leaf) in leaves.enumerated().reversed() {
                     let i = item(leaf)!

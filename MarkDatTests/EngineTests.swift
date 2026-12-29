@@ -178,6 +178,39 @@ final class EditingTests: XCTestCase {
         XCTAssertEqual(h.shown as String, MarkdownDocument(h.text, typedTo: h.doc.typedTo).renderAll().string, "stale view", line: line)
     }
 
+    func testLinks() {
+        let b = RichEditor.Command.link(url: "https://b.com", text: nil)
+        func after(_ c: RichEditor.Command, _ marked: String) -> String { Harness(marked).run(c).marked }
+        XCTAssertEqual(after(b, "one [tw¦o](https://a.com) three"), "one [tw¦o](https://b.com) three")
+        XCTAssertEqual(after(b, "one <https://a¦.com> three"), "one <https://b.com>¦ three")
+        XCTAssertEqual(after(b, "one https://a¦.com three"), "one <https://b.com>¦ three")
+        XCTAssertEqual(after(.unlink, "one [**tw¦o**](https://a.com) three"), "one **tw¦o** three")
+        XCTAssertEqual(after(.unlink, "one ¦[two](https://a.com)¦ three"), "one ¦two¦ three")
+        XCTAssertEqual(after(.unlink, "one https://a¦.com three"), "one https\\://a.com¦ three")
+        XCTAssertEqual(after(.unlink, "one <me@a¦.com> three"), "one me\\@a.com¦ three")
+        XCTAssertEqual(after(.link(url: "https://a.com", text: "a [b"), "¦"), "[a \\[b](https://a.com)¦")
+        XCTAssertEqual(after(.image(url: "a.png", alt: "a [b"), "¦"), "![a \\[b](a.png)¦")
+    }
+
+    func testReplacingFromRule() {
+        XCTAssertEqual(Harness("a\n\n¦---\n\nb¦").backspace().marked, "a\n\n¦\n\n")
+        XCTAssertEqual(Harness("a\n\n¦---\n\nb¦").type("x").marked, "a\n\nx¦\n\n")
+    }
+
+    func testLeavingEmptyList() { XCTAssertEqual(Harness("-  ¦").run(.bullets).marked, "¦") }
+
+    func testUndoOfAccents() {
+        let h = EditHistory()
+        h.record(NSRange(location: 2, length: 0), old: "", new: "´")
+        h.breakTyping()
+        h.record(NSRange(location: 2, length: 1), old: "´", new: "á", composing: true)
+        XCTAssertEqual(h.undo().map(\.new), [""])
+        XCTAssertFalse(h.canUndo)
+        h.record(NSRange(location: 0, length: 0), old: "", new: "´")
+        h.record(NSRange(location: 0, length: 1), old: "´", new: "", composing: true)
+        XCTAssertFalse(h.canUndo)
+    }
+
     func testToggle() {
         check("one ¦two¦ three", "one **¦two¦** three") { $0.run(.bold) }
         check("one **¦two¦** three", "one ¦two¦ three") { $0.run(.bold) }

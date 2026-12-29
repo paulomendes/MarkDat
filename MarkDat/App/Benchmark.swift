@@ -7,7 +7,7 @@ import AppKit
 enum Benchmark {
     static func run(_ window: WindowController, _ editor: EditorController) async {
         let env = ProcessInfo.processInfo.environment
-        if env["CHECK"] != nil { return await check(window, editor) }
+        if env["CHECK"] != nil { return await Check.run(window, editor) }
         let kb = Int(env["BENCH_KB"] ?? "") ?? 50
         let launch = msSinceProcessStart()
         await pause(1500)
@@ -40,29 +40,6 @@ enum Benchmark {
         print("BENCH " + String(data: try! JSONSerialization.data(withJSONObject: r, options: .sortedKeys), encoding: .utf8)!)
         fflush(stdout)
         await pause(Int(env["BENCH_HOLD_MS"] ?? "") ?? 0)
-        exit(0)
-    }
-
-    /// Types into table cells through the real formatted pane and prints what both panes hold.
-    private static func check(_ window: WindowController, _ editor: EditorController) async {
-        window.newTab(text: "|Header 1|Header 2|\n|-|-|\n|A|B|\n|C|D|\n")
-        let v = editor.formatted
-        window.window?.makeFirstResponder(v)
-        for (cell, keys) in [("A", " x  y"), ("D", " "), ("Header 1", "  z")] {
-            v.setSelectedRange(NSRange(location: (v.string as NSString).range(of: cell).upperBound, length: 0))
-            for k in keys {
-                v.insertText(String(k), replacementRange: NSRange(location: NSNotFound, length: 0))
-                await pause(30)
-                let at = v.selectedRange().location
-                print("CHECK \(cell) + \(String(k).debugDescription): before caret \((v.string as NSString).substring(with: NSRange(location: max(0, at - 4), length: min(4, at))).debugDescription), source line \((editor.source.string as NSString).substring(with: (editor.source.string as NSString).lineRange(for: editor.source.selectedRange())).debugDescription)")
-            }
-        }
-        if let view = window.window?.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
-            view.cacheDisplay(in: view.bounds, to: rep)
-            try? rep.representation(using: .png, properties: [:])?.write(to: FileManager.default.temporaryDirectory.appendingPathComponent("markdat-check.png"))
-            print("CHECK image \(FileManager.default.temporaryDirectory.path)")
-        }
-        fflush(stdout)
         exit(0)
     }
 

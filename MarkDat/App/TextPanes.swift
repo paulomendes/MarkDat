@@ -58,6 +58,7 @@ class PaneTextView: NSTextView {
     override var acceptableDragTypes: [NSPasteboard.PasteboardType] { [.fileURL, .string, .markdownSource] }
     override func draggingEntered(_ info: NSDraggingInfo) -> NSDragOperation { files(info).isEmpty ? super.draggingEntered(info) : .copy }
     override func draggingUpdated(_ info: NSDraggingInfo) -> NSDragOperation { files(info).isEmpty ? super.draggingUpdated(info) : .copy }
+    override func prepareForDragOperation(_ info: NSDraggingInfo) -> Bool { !files(info).isEmpty || super.prepareForDragOperation(info) }
     override func performDragOperation(_ info: NSDraggingInfo) -> Bool {
         let urls = files(info)
         guard !urls.isEmpty else { return super.performDragOperation(info) }
@@ -69,6 +70,18 @@ class PaneTextView: NSTextView {
 /// The Markdown source, on the left.
 final class SourceTextView: PaneTextView {
     var onTab: ((_ inward: Bool) -> Bool)?
+
+    /// Whether the text holds an accent or input method text still being put together.
+    private(set) var isComposing = false
+    override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        isComposing = hasMarkedText()
+    }
+    override func insertText(_ string: Any, replacementRange: NSRange) {
+        super.insertText(string, replacementRange: replacementRange)
+        isComposing = hasMarkedText()
+    }
+    override func unmarkText() { super.unmarkText(); isComposing = hasMarkedText() }
 
     override func insertTab(_ sender: Any?) { if onTab?(true) != true { insertText("    ", replacementRange: selectedRange()) } }
     override func insertBacktab(_ sender: Any?) { _ = onTab?(false) }

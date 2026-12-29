@@ -53,10 +53,11 @@ final class PromptPopover: NSPopover, NSPopoverDelegate {
         finish = { [onButton] in onButton?(b) }
         close()
     }
-    func popoverDidClose(_ n: Notification) {
-        // The caret goes back to the text before the text changes.
+    func popoverWillClose(_ n: Notification) {
+        // The caret goes back to the text before the text changes, and neither waits for the fade.
         onClose?()
         finish?()
-        retained = nil
+        finish = nil
     }
+    func popoverDidClose(_ n: Notification) { retained = nil }
 }

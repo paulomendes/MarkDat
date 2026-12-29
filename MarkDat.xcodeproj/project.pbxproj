@@ -18,6 +18,7 @@
 		1FE31D1A2BB1500F0225096C /* PromptPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = F66F72C3745A88DF645E582E /* PromptPopover.swift */; };
 		20F0F48D391068692D2F1682 /* BlockParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47F3BBA21D9923B6270E21F2 /* BlockParser.swift */; };
 		23BBC75D590F4B52A05231F8 /* Tab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 176638D5719D6DBCE206EA17 /* Tab.swift */; };
+		26256730304B101B2BDE09F1 /* Check.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E28D1E63A9A705843AE3A5E /* Check.swift */; };
 		3E808F56AA5EE2BA02F1FDCA /* FormatBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47B85F0EC342D635BC9A18EB /* FormatBar.swift */; };
 		677DEAAB9DD2FD139F6C7CA5 /* EngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5839B8FA38684FCA08DFCB5 /* EngineTests.swift */; };
 		7F560D018A04273FEFFE99D5 /* MainMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86735E259A06BEB81B96AB44 /* MainMenu.swift */; };
@@ -52,6 +53,7 @@
 		33962968A15913803B091000 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		47B85F0EC342D635BC9A18EB /* FormatBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormatBar.swift; sourceTree = "<group>"; };
 		47F3BBA21D9923B6270E21F2 /* BlockParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlockParser.swift; sourceTree = "<group>"; };
+		5E28D1E63A9A705843AE3A5E /* Check.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Check.swift; sourceTree = "<group>"; };
 		5E4BFB38F79660A55D5B2D9B /* CodeHighlighter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodeHighlighter.swift; sourceTree = "<group>"; };
 		5F1B19BD3BE46BFF96B2AEF3 /* MarkDat.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MarkDat.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		65A25E78D91EF1A86DDCEB1B /* Attachments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Attachments.swift; sourceTree = "<group>"; };
@@ -91,6 +93,7 @@
 			children = (
 				A8A3358AD578BC39B58E060C /* AppDelegate.swift */,
 				B2112E2E793BD865E64F2E4E /* Benchmark.swift */,
+				5E28D1E63A9A705843AE3A5E /* Check.swift */,
 				04969CE5B4F60FFF2A426150 /* EditorController.swift */,
 				47B85F0EC342D635BC9A18EB /* FormatBar.swift */,
 				86735E259A06BEB81B96AB44 /* MainMenu.swift */,
@@ -260,6 +263,7 @@
 				E2585800DCB9803416889A1A /* Benchmark.swift in Sources */,
 				1DA036DBC09AEFE96523C5FE /* Block.swift in Sources */,
 				20F0F48D391068692D2F1682 /* BlockParser.swift in Sources */,
+				26256730304B101B2BDE09F1 /* Check.swift in Sources */,
 				9D9218256CEF4C8DBF1EE01C /* CodeHighlighter.swift in Sources */,
 				16BA849F33E6C9328082D1A2 /* EditHistory.swift in Sources */,
 				1C1F751A9EBCDF7B42811B68 /* EditorController.swift in Sources */,
@@ -575,6 +579,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
+				DEPLOYMENT_POSTPROCESSING = YES;
 				ENABLE_HARDENED_RUNTIME = NO;
 				INFOPLIST_FILE = MarkDat/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -583,6 +588,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.paulomendes.MarkDat;
 				SDKROOT = macosx;
+				STRIP_INSTALLED_PRODUCT = YES;
 			};
 			name = Release;
 		};

@@ -17,7 +17,9 @@ targets:
     sources: [MarkDat]
     settings:
       base: {ENABLE_HARDENED_RUNTIME: NO}
-      configs: {Bench: {SWIFT_ACTIVE_COMPILATION_CONDITIONS: BENCH, PRODUCT_BUNDLE_IDENTIFIER: com.paulomendes.MarkDat.bench}}
+      configs:
+        Release: {DEPLOYMENT_POSTPROCESSING: YES, STRIP_INSTALLED_PRODUCT: YES}
+        Bench: {SWIFT_ACTIVE_COMPILATION_CONDITIONS: BENCH, PRODUCT_BUNDLE_IDENTIFIER: com.paulomendes.MarkDat.bench}
     info:
       path: MarkDat/Info.plist
       properties:
@@ -64,3 +66,6 @@ schemes:
   MarkDat Check:
     build: {targets: {MarkDat: all}}
     run: {config: Bench, debugEnabled: false, environmentVariables: {CHECK: "1"}}
+  MarkDat Check Keys:
+    build: {targets: {MarkDat: all}}
+    run: {config: Bench, debugEnabled: false, environmentVariables: {CHECK: "keys"}}

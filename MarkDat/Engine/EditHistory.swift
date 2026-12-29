@@ -25,17 +25,20 @@ final class EditHistory {
     /// Ends the current run of typing, so the next edit is undone separately.
     func breakTyping() { open = false }
 
-    func record(_ range: NSRange, old: String, new: String) {
+    /// - Parameter composing: the edit replaces an accent or input method text still being put together,
+    ///   which is never a step of its own however long it takes.
+    func record(_ range: NSRange, old: String, new: String, composing: Bool = false) {
         undone.removeAll()
         let now = Date()
         defer { last = now }
         // Consecutive typing, including text still being composed, is one step per word.
-        if depth == 0, open, now.timeIntervalSince(last) < 1.5, var e = done.last {
+        if depth == 0, composing || (open && now.timeIntervalSince(last) < 1.5), var e = done.last {
             let length = (e.new as NSString).length
             if range.location >= e.range.location, range.upperBound <= e.range.location + length {
                 e.new = (e.new as NSString).replacingCharacters(in: NSRange(location: range.location - e.range.location, length: range.length), with: new)
                 done[done.count - 1] = e
-                if new.contains(where: \.isWhitespace) { open = false }
+                if e.new == e.old { done.removeLast(); open = false; return }
+                open = !new.contains(where: \.isWhitespace)
                 return
             }
         }

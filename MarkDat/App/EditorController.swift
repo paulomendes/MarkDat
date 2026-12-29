@@ -262,7 +262,7 @@ final class EditorController: NSViewController {
         guard !images.isEmpty, let editor else { return }
         let sel = isFormatted ? editor.select(rendered: NSRange(location: index, length: 0)) : editor.select(source: NSRange(location: index, length: 0))
         guard let sel else { return }
-        let text = images.map { "![\($0.deletingPathExtension().lastPathComponent)](\(path(to: $0)))" }.joined(separator: " ")
+        let text = images.map { "![\(RichEditor.label($0.deletingPathExtension().lastPathComponent))](\(path(to: $0)))" }.joined(separator: " ")
         doc?.undo.breakTyping()
         apply(editor.insert(text, at: sel), inFormatted: isFormatted)
     }
@@ -276,6 +276,8 @@ final class EditorController: NSViewController {
             while k < base.count, k < target.count, base[k] == target[k] { k += 1 }
             if base.count - k <= 3, k > 1 { path = (Array(repeating: "..", count: base.count - k) + target[k...]).joined(separator: "/") }
         }
+        // Accents as single characters, the way Git and most web servers store names.
+        path = path.precomposedStringWithCanonicalMapping
         return path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "()"))) ?? path
     }
 
@@ -418,7 +420,7 @@ extension EditorController: NSTextStorageDelegate, NSTextViewDelegate {
         guard !isApplying, mask.contains(.editedCharacters), let doc else { return }
         let old = NSRange(location: range.location, length: range.length - delta)
         let new = storage.mutableString.substring(with: range)
-        doc.undo.record(old, old: doc.text.substring(with: old), new: new)
+        doc.undo.record(old, old: doc.text.substring(with: old), new: new, composing: source.isComposing)
         isApplying = true
         for p in doc.edit(old, with: new) { formatted.textStorage?.apply(p) }
         isApplying = false
