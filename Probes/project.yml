@@ -1,0 +1,41 @@
+name: Probes
+options: {bundleIdPrefix: dev.markdat.probe, createIntermediateGroups: true}
+settings:
+  SWIFT_VERSION: "5"
+  CODE_SIGN_IDENTITY: "-"
+  CODE_SIGN_STYLE: Manual
+  GENERATE_INFOPLIST_FILE: YES
+targets:
+  ProbeAppKit: {type: application, platform: macOS, deploymentTarget: "26.0", sources: [Shared, AppKit]}
+  ProbeSwiftUI: {type: application, platform: macOS, deploymentTarget: "26.0", sources: [Shared, SwiftUI]}
+  ProbeCatalyst:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources: [Shared, Catalyst]
+    settings: {SUPPORTS_MACCATALYST: YES, TARGETED_DEVICE_FAMILY: "2,6", CODE_SIGN_STYLE: Automatic, "CODE_SIGN_IDENTITY[sdk=macosx*]": "-", AD_HOC_CODE_SIGNING_ALLOWED: YES, CODE_SIGNING_REQUIRED: NO, CODE_SIGN_ENTITLEMENTS: ""}
+schemes:
+  AppKitTK2-50:
+    build: {targets: {ProbeAppKit: all}}
+    run: {config: Release, debugEnabled: false, environmentVariables: {PROBE_KB: "50", PROBE_TK1: ""}}
+  AppKitTK2-1024:
+    build: {targets: {ProbeAppKit: all}}
+    run: {config: Release, debugEnabled: false, environmentVariables: {PROBE_KB: "1024", PROBE_TK1: ""}}
+  AppKitTK1-50:
+    build: {targets: {ProbeAppKit: all}}
+    run: {config: Release, debugEnabled: false, environmentVariables: {PROBE_KB: "50", PROBE_TK1: "1"}}
+  AppKitTK1-1024:
+    build: {targets: {ProbeAppKit: all}}
+    run: {config: Release, debugEnabled: false, environmentVariables: {PROBE_KB: "1024", PROBE_TK1: "1"}}
+  SwiftUI-50:
+    build: {targets: {ProbeSwiftUI: all}}
+    run: {config: Release, debugEnabled: false, environmentVariables: {PROBE_KB: "50", PROBE_TK1: ""}}
+  SwiftUI-1024:
+    build: {targets: {ProbeSwiftUI: all}}
+    run: {config: Release, debugEnabled: false, environmentVariables: {PROBE_KB: "1024", PROBE_TK1: ""}}
+  Catalyst-50:
+    build: {targets: {ProbeCatalyst: all}}
+    run: {config: Release, debugEnabled: false, environmentVariables: {PROBE_KB: "50", PROBE_TK1: ""}}
+  Catalyst-1024:
+    build: {targets: {ProbeCatalyst: all}}
+    run: {config: Release, debugEnabled: false, environmentVariables: {PROBE_KB: "1024", PROBE_TK1: ""}}

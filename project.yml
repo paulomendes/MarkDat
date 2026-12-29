@@ -1,0 +1,66 @@
+name: MarkDat
+options:
+  bundleIdPrefix: com.paulomendes
+  createIntermediateGroups: true
+  deploymentTarget: {macOS: "14.0"}
+configs: {Debug: debug, Release: release, Bench: release}
+settings:
+  SWIFT_VERSION: "5"
+  CODE_SIGN_IDENTITY: "-"
+  CODE_SIGN_STYLE: Manual
+  MARKETING_VERSION: "0.1"
+  CURRENT_PROJECT_VERSION: "1"
+targets:
+  MarkDat:
+    type: application
+    platform: macOS
+    sources: [MarkDat]
+    settings:
+      base: {ENABLE_HARDENED_RUNTIME: NO}
+      configs: {Bench: {SWIFT_ACTIVE_COMPILATION_CONDITIONS: BENCH, PRODUCT_BUNDLE_IDENTIFIER: com.paulomendes.MarkDat.bench}}
+    info:
+      path: MarkDat/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSPrincipalClass: NSApplication
+        NSHighResolutionCapable: true
+        NSAppTransportSecurity: {NSAllowsArbitraryLoads: true}
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Markdown
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [net.daringfireball.markdown]
+          - CFBundleTypeName: Plain text
+            CFBundleTypeRole: Editor
+            LSHandlerRank: None
+            LSItemContentTypes: [public.plain-text]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: net.daringfireball.markdown
+            UTTypeDescription: Markdown document
+            UTTypeConformsTo: [public.plain-text]
+            UTTypeTagSpecification: {public.filename-extension: [md, markdown, mdown, mkd]}
+  MarkDatTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [MarkDatTests]
+    dependencies: [{target: MarkDat}]
+    settings: {GENERATE_INFOPLIST_FILE: YES}
+schemes:
+  MarkDat:
+    build: {targets: {MarkDat: all, MarkDatTests: [test]}}
+    run: {config: Debug}
+    test: {targets: [MarkDatTests]}
+  MarkDat Release:
+    build: {targets: {MarkDat: all}}
+    run: {config: Release, debugEnabled: false}
+  MarkDat Bench 50:
+    build: {targets: {MarkDat: all}}
+    run: {config: Bench, debugEnabled: false, environmentVariables: {BENCH_KB: "50", BENCH_HOLD_MS: "8000"}}
+  MarkDat Bench 1024:
+    build: {targets: {MarkDat: all}}
+    run: {config: Bench, debugEnabled: false, environmentVariables: {BENCH_KB: "1024", BENCH_HOLD_MS: "8000"}}
+  MarkDat Check:
+    build: {targets: {MarkDat: all}}
+    run: {config: Bench, debugEnabled: false, environmentVariables: {CHECK: "1"}}
