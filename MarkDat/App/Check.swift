@@ -95,7 +95,8 @@ enum Check {
         guard NSApp.isActive, window.window!.isKeyWindow else { lost = true; return }
         // Through the event queue, like a real key press.
         NSApp.postEvent(NSEvent(cgEvent: c)!, atStart: false)
-        await pause(12)
+        // The input method answers in its own time, now and then later than the next key would come.
+        await pause(80)
     }
     /// Another app came to the front, so the keys had nowhere to go.
     private static var lost = false
