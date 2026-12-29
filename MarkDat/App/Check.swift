@@ -21,6 +21,7 @@ enum Check {
             fflush(stdout)
             exit(failures == 0 ? 0 : 1)
         }
+        await closing()
         await accents()
         await tables()
         await tabs()
@@ -269,6 +270,43 @@ enum Check {
         await mouse(.leftMouseUp, NSPoint(x: -120, y: 20))
         expect("tabs: drag to the start past hidden tabs", bar.items[0].title, "B")
         expect("tabs: count is unchanged", String(bar.items.count), String(base + 4))
+    }
+
+    /// Closing the last empty tab closes the window, and everything that needs the window brings it back.
+    private static func closing() async {
+        let w = window.window!, file = FileManager.default.temporaryDirectory.appendingPathComponent("MarkDatCheck-\(UUID().uuidString).md")
+        try! "# Last\n".write(to: file, atomically: true, encoding: .utf8)
+        func allows(_ a: Selector) -> Bool { window.validateMenuItem(NSMenuItem(title: "", action: a, keyEquivalent: "")) }
+        func expectClosed(_ name: String, _ closed: Bool) { expect("closing: " + name, "closed \(!w.isVisible), tabs \(bar.items.count)", "closed \(closed), tabs 1") }
+        window.closeTab(nil)
+        expectClosed("an empty tab closes the window", true)
+        expect("closing: menus without a window", "\(allows(#selector(WindowController.newDocument))) \(allows(#selector(WindowController.openDocument))) \(allows(#selector(WindowController.closeTab))) \(allows(#selector(WindowController.saveDocument)))", "true true false false")
+        window.newDocument(nil)
+        expectClosed("New Tab brings it back", false)
+        expect("closing: menus with a window", String(allows(#selector(WindowController.closeTab))), "true")
+        window.closeTab(nil)
+        window.open(file)
+        expectClosed("a file brings it back", false)
+        expect("closing: the file is shown", text, "# Last\n")
+        window.closeTab(nil)
+        expectClosed("the last file leaves an empty tab", false)
+        expect("closing: the empty tab", text, "")
+        window.closeTab(nil)
+        expectClosed("closing twice after a file", true)
+        window.reopenTab(nil)
+        expectClosed("Reopen Closed Tab brings it back", false)
+        expect("closing: the reopened file", text, "# Last\n")
+        window.closeTab(nil)
+        window.closeTab(nil)
+        _ = NSApp.delegate?.applicationShouldHandleReopen?(NSApp, hasVisibleWindows: false)
+        expectClosed("the Dock brings it back", false)
+        window.newTab()
+        window.closeTab(nil)
+        expectClosed("one of two empty tabs only closes the tab", false)
+        window.newTab(text: "words")
+        expect("closing: unsaved text keeps the window", String(w.isVisible), "true")
+        try? FileManager.default.removeItem(at: file)
+        await pause(20)
     }
 
     // MARK: Dropped files

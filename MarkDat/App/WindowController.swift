@@ -89,7 +89,10 @@ final class WindowController: NSWindowController, NSWindowDelegate {
         scheduleSession()
     }
 
+    private var isClosed: Bool { window.map { !$0.isVisible && !$0.isMiniaturized } ?? true }
+
     func open(_ url: URL) {
+        defer { if isClosed { showWindow(nil) } }
         let url = url.standardizedFileURL
         if let i = tabs.firstIndex(where: { $0.url?.standardizedFileURL == url }) { return activate(i) }
         do {
@@ -102,6 +105,8 @@ final class WindowController: NSWindowController, NSWindowDelegate {
     private func close(_ i: Int, then: (() -> Void)? = nil) {
         guard tabs.indices.contains(i), let window else { return }
         let t = tabs[i]
+        // With nothing left to close but an empty tab, the window goes and the app stays, as in Sublime.
+        if tabs.count == 1, t.url == nil, t.document.text.length == 0 { window.close(); return }
         guard t.isDirty else { remove(t); then?(); return }
         if i != active { activate(i) }
         let a = NSAlert()
@@ -286,8 +291,12 @@ final class WindowController: NSWindowController, NSWindowDelegate {
 
     // MARK: Menu actions
 
-    @objc func newDocument(_ s: Any?) { newTab() }
+    @objc func newDocument(_ s: Any?) {
+        // A closed window still has its empty tab.
+        if isClosed { showWindow(nil) } else { newTab() }
+    }
     @objc func openDocument(_ s: Any?) {
+        if isClosed { showWindow(nil) }
         let p = NSOpenPanel()
         p.allowsMultipleSelection = true
         p.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText, .plainText]
@@ -327,7 +336,8 @@ final class WindowController: NSWindowController, NSWindowDelegate {
 
 extension WindowController: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        switch item.action {
+        if isClosed, ![#selector(newDocument), #selector(openDocument), #selector(reopenTab)].contains(item.action) { return false }
+        return switch item.action {
         case #selector(undoEdit): tab?.document.undo.canUndo ?? false
         case #selector(redoEdit): tab?.document.undo.canRedo ?? false
         case #selector(reopenTab): !closed.isEmpty
